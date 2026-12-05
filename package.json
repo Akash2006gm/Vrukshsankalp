@@ -1,0 +1,11 @@
+{
+  "name": "vruksh-sankalp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Community Tree Plantation and Green Cover Monitoring Portal (VTU Project #32)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build"
+  }
+}
