@@ -7,10 +7,12 @@ const PAGE_TITLES = {
   '/dashboard': 'Overview',
   '/map': 'Green Cover Map',
   '/trees': 'Tree Registry',
+  '/zones': 'Zones & Verification',
+  '/caretaker': 'Caretaker Checklist',
 };
 
 export default function Layout({ children }) {
-  const { org, logout } = useAuth();
+  const { org, user, isCoordinator, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,6 +60,18 @@ export default function Layout({ children }) {
             <Icon name="park" />
             <span>Tree Registry</span>
           </NavLink>
+
+          <div className="nav-section-label" style={{ marginTop: 14 }}>Field &amp; Care</div>
+          <NavLink to="/caretaker" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <Icon name="checklist" />
+            <span>Caretaker Tasks</span>
+          </NavLink>
+          {(!org || isCoordinator) && (
+            <NavLink to="/zones" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+              <Icon name="verified_user" />
+              <span>Zones &amp; Verify</span>
+            </NavLink>
+          )}
         </nav>
       </aside>
 
@@ -82,9 +96,9 @@ export default function Layout({ children }) {
             </Link>
             {org ? (
               <>
-                <div className="org-chip" title={`${org.name} (${org.type})`}>
+                <div className="org-chip" title={`${org.name} (${user?.role || org.type})`}>
                   <span className="org-avatar">{initials}</span>
-                  <span>{org.name}</span>
+                  <span>{user?.name ? `${user.name} · ${user.role}` : org.name}</span>
                 </div>
                 <button
                   type="button"

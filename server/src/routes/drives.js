@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db, getNextTreeSequence, formatTreeCode } from '../db.js';
 import { requireAuth } from '../auth.js';
+import { getDefaultCanopySize } from '../config.js';
 
 const router = Router();
 
@@ -27,7 +28,7 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', requireAuth, (req, res) => {
-  const { title, site_name, latitude, longitude, planted_date, notes, batches } = req.body || {};
+  const { title, site_name, latitude, longitude, planted_date, notes, batches, zone_id } = req.body || {};
 
   if (!title?.trim() || !site_name?.trim()) {
     return res.status(400).json({ error: 'Drive title and site name are required.' });
@@ -62,19 +63,41 @@ router.post('/', requireAuth, (req, res) => {
   const dateStr = planted_date?.trim() || new Date().toISOString().slice(0, 10);
   const year = parseInt(dateStr.slice(0, 4), 10) || new Date().getFullYear();
 
+  // Resolve zone for the batch
+  let targetZoneId = zone_id ? Number(zone_id) : null;
+  if (!targetZoneId) {
+    const firstZone = db
+      .prepare('SELECT id FROM zones WHERE organization_id = ? ORDER BY id ASC LIMIT 1')
+      .get(req.org.id);
+    if (firstZone) {
+      targetZoneId = firstZone.id;
+    } else {
+      const zRes = db
+        .prepare("INSERT INTO zones (organization_id, name, area_sqm, caretaker_id) VALUES (?, 'Default Zone', 1000, ?)")
+        .run(req.org.id, req.user?.id || null);
+      targetZoneId = Number(zRes.lastInsertRowid);
+    }
+  }
+
   const insertDrive = db.prepare(`
     INSERT INTO plantation_drives (organization_id, title, site_name, latitude, longitude, planted_date, notes)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
 
   const insertTree = db.prepare(`
-    INSERT INTO trees (tree_code, drive_id, organization_id, species, latitude, longitude, status, planted_date, last_checked_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'healthy', ?, datetime('now'))
+    INSERT INTO trees (
+      tree_code, drive_id, organization_id, zone_id, species,
+      latitude, longitude, status, canopy_size, planted_date, last_checked_at, last_updated
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'healthy', ?, ?, datetime('now'), datetime('now'))
   `);
 
   const insertLog = db.prepare(`
-    INSERT INTO status_logs (tree_id, previous_status, new_status, note, updated_by_org_id)
-    VALUES (?, NULL, 'healthy', ?, ?)
+    INSERT INTO status_logs (
+      tree_id, previous_status, new_status, note, latitude, longitude,
+      updated_by_org_id, updated_by_user_id, updated_by_name, verification_status
+    )
+    VALUES (?, NULL, 'healthy', ?, ?, ?, ?, ?, ?, 'verified')
   `);
 
   const createdTrees = [];
@@ -90,6 +113,7 @@ router.post('/', requireAuth, (req, res) => {
     let offsetIdx = 0;
 
     for (const batch of normalizedBatches) {
+      const canopySize = getDefaultCanopySize(batch.species, dateStr);
       for (let i = 0; i < batch.count; i++) {
         const treeCode = formatTreeCode(seq, year);
         const angle = offsetIdx * 1.1;
@@ -98,10 +122,19 @@ router.post('/', requireAuth, (req, res) => {
         const treeLng = Number((lng + Math.cos(angle) * radius).toFixed(6));
 
         const treeId = Number(
-          insertTree.run(treeCode, driveId, req.org.id, batch.species, treeLat, treeLng, dateStr).lastInsertRowid
+          insertTree.run(treeCode, driveId, req.org.id, targetZoneId, batch.species, treeLat, treeLng, canopySize, dateStr)
+            .lastInsertRowid
         );
 
-        insertLog.run(treeId, `Planted during ${title.trim()} at ${site_name.trim()}.`, req.org.id);
+        insertLog.run(
+          treeId,
+          `Planted during ${title.trim()} at ${site_name.trim()}.`,
+          treeLat,
+          treeLng,
+          req.org.id,
+          req.user?.id || null,
+          req.user?.name || req.org.name
+        );
 
         createdTrees.push({
           id: treeId,
@@ -110,6 +143,8 @@ router.post('/', requireAuth, (req, res) => {
           latitude: treeLat,
           longitude: treeLng,
           status: 'healthy',
+          canopy_size: canopySize,
+          zone_id: targetZoneId,
           planted_date: dateStr,
         });
 
@@ -121,7 +156,7 @@ router.post('/', requireAuth, (req, res) => {
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
-    return res.status(500).json({ error: 'Failed to log plantation drive.', details: err.message });
+    return res.status(500).json({ error: 'Failed to save tree records.', details: err.message });
   }
 
   res.status(201).json({

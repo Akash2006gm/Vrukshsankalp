@@ -23,10 +23,11 @@ export default function AuthPage() {
     setError('');
     setLoading(true);
     try {
+      let result;
       if (mode === 'login') {
-        await login(email, password);
+        result = await login(email, password);
       } else {
-        await register({
+        result = await register({
           name,
           type,
           coordinator_name: coordinatorName,
@@ -35,7 +36,7 @@ export default function AuthPage() {
           city,
         });
       }
-      navigate('/log');
+      navigate(result?.user?.role === 'caretaker' ? '/caretaker' : '/dashboard');
     } catch (err) {
       setError(err.message);
     } finally {

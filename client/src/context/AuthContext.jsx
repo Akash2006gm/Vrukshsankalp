@@ -5,6 +5,7 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [org, setOrg] = useState(null);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -14,10 +15,14 @@ export function AuthProvider({ children }) {
       return;
     }
     apiRequest('/auth/me')
-      .then((res) => setOrg(res.organization))
+      .then((res) => {
+        setOrg(res.organization);
+        setUser(res.user || null);
+      })
       .catch(() => {
         setStoredToken(null);
         setOrg(null);
+        setUser(null);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -29,7 +34,8 @@ export function AuthProvider({ children }) {
     });
     setStoredToken(res.token);
     setOrg(res.organization);
-    return res.organization;
+    setUser(res.user || null);
+    return res;
   }
 
   async function register(payload) {
@@ -39,16 +45,22 @@ export function AuthProvider({ children }) {
     });
     setStoredToken(res.token);
     setOrg(res.organization);
-    return res.organization;
+    setUser(res.user || null);
+    return res;
   }
 
   function logout() {
     setStoredToken(null);
     setOrg(null);
+    setUser(null);
   }
 
+  const role = user?.role || (org ? 'coordinator' : null);
+  const isCoordinator = role === 'coordinator' || role === 'admin';
+  const isCaretaker = role === 'caretaker';
+
   return (
-    <AuthContext.Provider value={{ org, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ org, user, role, isCoordinator, isCaretaker, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

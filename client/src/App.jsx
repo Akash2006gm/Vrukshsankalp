@@ -9,6 +9,8 @@ import TreesPage from './pages/TreesPage';
 import LogPlantationPage from './pages/LogPlantationPage';
 import OrganizationsPage from './pages/OrganizationsPage';
 import AuthPage from './pages/AuthPage';
+import CaretakerPage from './pages/CaretakerPage';
+import ZonesPage from './pages/ZonesPage';
 
 export default function App() {
   return (
@@ -44,6 +46,22 @@ export default function App() {
             element={
               <Layout>
                 <TreesPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/zones"
+            element={
+              <Layout>
+                <ZonesPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/caretaker"
+            element={
+              <Layout>
+                <CaretakerPage />
               </Layout>
             }
           />

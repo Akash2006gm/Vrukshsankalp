@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import exifr from 'exifr';
 import { apiRequest } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import Icon from './Icon';
 import StatusBadge from './StatusBadge';
 
 export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
-  const { org } = useAuth();
+  const { org, user, isCoordinator } = useAuth();
   const dialogRef = useRef(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -15,6 +16,7 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
   const [newStatus, setNewStatus] = useState('healthy');
   const [note, setNote] = useState('');
   const [updatePhoto, setUpdatePhoto] = useState(null);
+  const [photoCoords, setPhotoCoords] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
 
@@ -71,9 +73,43 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
     };
   }, []);
 
+  async function handlePhotoSelect(e) {
+    const file = e.target.files?.[0] || null;
+    setUpdatePhoto(file);
+    setPhotoCoords(null);
+    if (!file) return;
+
+    try {
+      const gps = await exifr.gps(file);
+      if (gps && typeof gps.latitude === 'number' && typeof gps.longitude === 'number') {
+        setPhotoCoords({ lat: Number(gps.latitude.toFixed(6)), lng: Number(gps.longitude.toFixed(6)) });
+        return;
+      }
+    } catch {
+      // Fallback to browser GPS if photo has no EXIF GPS
+    }
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setPhotoCoords({
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+          });
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 5000 }
+      );
+    }
+  }
+
   async function handleStatusSubmit(e) {
     e.preventDefault();
     if (!data?.tree) return;
+    if (!updatePhoto) {
+      setError('A photo proof is required to submit a tree status update.');
+      return;
+    }
     setSaving(true);
     setError('');
     setSaveMessage('');
@@ -81,8 +117,10 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
       const formData = new FormData();
       formData.append('status', newStatus);
       formData.append('note', note);
-      if (updatePhoto) {
-        formData.append('photo', updatePhoto);
+      formData.append('photo', updatePhoto);
+      if (photoCoords) {
+        formData.append('latitude', String(photoCoords.lat));
+        formData.append('longitude', String(photoCoords.lng));
       }
 
       const res = await apiRequest(`/trees/${data.tree.id}/status`, {
@@ -92,7 +130,8 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
       setData(res);
       setNote('');
       setUpdatePhoto(null);
-      setSaveMessage('Status updated and recorded in timeline.');
+      setPhotoCoords(null);
+      setSaveMessage('Photo-proof status submitted for verification.');
       if (onUpdated) onUpdated(res.tree);
     } catch (err) {
       setError(err.message);
@@ -101,9 +140,31 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
     }
   }
 
+  async function handleVerifyLog(logId) {
+    setError('');
+    try {
+      await apiRequest(`/updates/${logId}/verify`, { method: 'PATCH' });
+      const refreshed = await apiRequest(`/trees/${data.tree.id}`);
+      setData(refreshed);
+      if (onUpdated) onUpdated(refreshed.tree);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   const tree = data?.tree;
   const history = data?.history || [];
-  const canEdit = Boolean(org && tree && org.id === tree.organization_id);
+  const isAssignedCaretaker = Boolean(
+    user?.role === 'caretaker' &&
+      tree &&
+      (tree.caretaker_id === user.id || tree.backup_caretaker_id === user.id)
+  );
+  const canEdit = Boolean(
+    tree &&
+      ((org && isCoordinator && org.id === tree.organization_id) ||
+        user?.role === 'admin' ||
+        isAssignedCaretaker)
+  );
 
   return (
     <dialog
@@ -122,7 +183,7 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
             <h1 id="drawer-tree-title" style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>
               {tree ? tree.tree_code : 'Tree Record'}
             </h1>
-            {tree && <StatusBadge status={tree.status} />}
+            {tree && <StatusBadge status={tree.status} isOverdue={tree.is_overdue} />}
           </div>
           {tree && (
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 3 }}>
@@ -197,6 +258,19 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Planted Date</div>
                 <div style={{ marginTop: 2 }}>{tree.planted_date}</div>
               </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Zone &amp; Caretaker</div>
+                <div style={{ fontWeight: 500, marginTop: 2 }}>
+                  {tree.zone_name || 'Default Zone'}
+                  {tree.caretaker_name ? ` · ${tree.caretaker_name}` : ''}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Canopy &amp; Last Update</div>
+                <div style={{ marginTop: 2, textTransform: 'capitalize' }}>
+                  {tree.canopy_size || 'small'} · {tree.days_since_update ?? 0}d ago
+                </div>
+              </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Planted By</div>
                 <div style={{ fontWeight: 500, marginTop: 2 }}>
@@ -249,15 +323,22 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="tree-update-photo">Updated Photo (Optional)</label>
+                      <label htmlFor="tree-update-photo">Photo Proof (Required) *</label>
                       <input
                         id="tree-update-photo"
                         type="file"
                         accept="image/*"
+                        capture="environment"
                         className="input"
                         style={{ paddingTop: 6 }}
-                        onChange={(e) => setUpdatePhoto(e.target.files?.[0] || null)}
+                        onChange={handlePhotoSelect}
+                        required
                       />
+                      {photoCoords && (
+                        <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                          GPS: <span className="mono">{photoCoords.lat}, {photoCoords.lng}</span>
+                        </span>
+                      )}
                     </div>
                     <button type="submit" className="btn btn-primary" disabled={saving}>
                       <Icon name="save" size={18} />
@@ -304,6 +385,13 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <StatusBadge status={item.new_status} />
+                        <span
+                          className={`status-badge ${
+                            item.verification_status === 'verified' ? 'status-verified' : 'status-submitted'
+                          }`}
+                        >
+                          {item.verification_status === 'verified' ? 'Verified' : 'Submitted'}
+                        </span>
                         <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                           {item.created_at}
                         </span>
@@ -328,10 +416,27 @@ export default function TreeDetailDrawer({ treeId, onClose, onUpdated }) {
                           }}
                         />
                       )}
-                      {item.updated_by_org_name && (
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                          Logged by {item.updated_by_org_name}
+                      {(item.updated_by_name || item.updated_by_org_name) && (
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                          Updated by {item.updated_by_name || item.updated_by_org_name}
+                          {item.verified_by_name ? ` · Verified by ${item.verified_by_name}` : ''}
                         </div>
+                      )}
+                      {item.latitude != null && item.longitude != null && (
+                        <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                          GPS: {item.latitude}, {item.longitude}
+                        </div>
+                      )}
+                      {isCoordinator && org?.id === tree.organization_id && item.verification_status === 'submitted' && (
+                        <button
+                          type="button"
+                          className="btn btn-tonal"
+                          style={{ height: 28, fontSize: 12, marginTop: 6 }}
+                          onClick={() => handleVerifyLog(item.id)}
+                        >
+                          <Icon name="verified" size={15} />
+                          <span>Mark Verified</span>
+                        </button>
                       )}
                     </div>
                   </div>

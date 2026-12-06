@@ -9,6 +9,9 @@ import driveRoutes from './routes/drives.js';
 import treeRoutes from './routes/trees.js';
 import orgRoutes from './routes/orgs.js';
 import statsRoutes from './routes/stats.js';
+import zoneRoutes from './routes/zones.js';
+import caretakerRoutes from './routes/caretakers.js';
+import updateRoutes from './routes/updates.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.join(__dirname, '..', 'uploads');
@@ -30,6 +33,9 @@ app.use('/api/drives', driveRoutes);
 app.use('/api/trees', treeRoutes);
 app.use('/api/organizations', orgRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/zones', zoneRoutes);
+app.use('/api/caretakers', caretakerRoutes);
+app.use('/api/updates', updateRoutes);
 
 app.use((err, req, res, _next) => {
   console.error(err);

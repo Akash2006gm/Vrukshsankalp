@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import exifr from 'exifr';
 import { apiRequest } from '../lib/api';
@@ -35,6 +35,19 @@ export default function LogPlantationPage() {
   const [latitude, setLatitude] = useState(16.8478);
   const [longitude, setLongitude] = useState(75.7181);
   const [notes, setNotes] = useState('');
+  const [zones, setZones] = useState([]);
+  const [zoneId, setZoneId] = useState('');
+
+  useEffect(() => {
+    if (!org) return;
+    apiRequest(`/zones?org_id=${org.id}`)
+      .then((res) => {
+        const list = res.zones || [];
+        setZones(list);
+        if (list.length > 0 && !zoneId) setZoneId(String(list[0].id));
+      })
+      .catch(() => {});
+  }, [org]);
 
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
@@ -113,6 +126,7 @@ export default function LogPlantationPage() {
       formData.append('latitude', String(latitude));
       formData.append('longitude', String(longitude));
       formData.append('notes', notes);
+      if (zoneId) formData.append('zone_id', zoneId);
 
       const res = await apiRequest('/trees', {
         method: 'POST',
@@ -353,6 +367,24 @@ export default function LogPlantationPage() {
                 </select>
               </div>
             </div>
+
+            {zones.length > 0 && (
+              <div className="field">
+                <label htmlFor="tree-zone">Campus / Organization Zone</label>
+                <select
+                  id="tree-zone"
+                  className="select"
+                  value={zoneId}
+                  onChange={(e) => setZoneId(e.target.value)}
+                >
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} ({z.area_sqm} m²)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="field">
               <label htmlFor="drive-title">Plantation Drive / Event Name</label>

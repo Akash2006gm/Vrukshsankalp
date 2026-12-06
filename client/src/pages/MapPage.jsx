@@ -44,6 +44,7 @@ export default function MapPage() {
             { value: 'healthy', label: 'Healthy', dot: 'var(--status-healthy-dot)' },
             { value: 'needs_care', label: 'Needs Care', dot: 'var(--status-care-dot)' },
             { value: 'dead', label: 'Dead', dot: 'var(--status-dead-dot)' },
+            { value: 'overdue', label: 'Overdue', dot: '#6b7280' },
           ].map((opt) => (
             <button
               key={opt.value}

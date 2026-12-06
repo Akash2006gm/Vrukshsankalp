@@ -1207,3 +1207,78 @@ dialog.tree-drawer::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+/* Overdue, verification, and mobile-friendly caretaker update buttons */
+.status-overdue {
+  background: #eceef1;
+  color: #4b5563;
+}
+.status-overdue .status-dot {
+  background: #6b7280;
+}
+
+.status-verified {
+  background: var(--status-healthy-bg);
+  color: var(--status-healthy-fg);
+}
+
+.status-submitted {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.caretaker-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.caretaker-status-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-default);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 80ms ease;
+}
+
+.caretaker-status-btn:active {
+  transform: scale(0.98);
+}
+
+.caretaker-status-btn.active-healthy {
+  border-color: var(--status-healthy-dot);
+  background: var(--status-healthy-bg);
+  color: var(--status-healthy-fg);
+}
+
+.caretaker-status-btn.active-needs_care {
+  border-color: var(--status-care-dot);
+  background: var(--status-care-bg);
+  color: var(--status-care-fg);
+}
+
+.caretaker-status-btn.active-dead {
+  border-color: var(--status-dead-dot);
+  background: var(--status-dead-bg);
+  color: var(--status-dead-fg);
+}
+
+@media (max-width: 540px) {
+  .caretaker-status-grid {
+    grid-template-columns: 1fr;
+  }
+  .caretaker-status-btn {
+    flex-direction: row;
+    min-height: 54px;
+  }
+}

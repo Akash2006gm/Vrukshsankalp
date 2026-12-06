@@ -8,6 +8,7 @@ const STATUS_COLORS = {
   healthy: { stroke: '#137333', fill: '#1e8e3e' },
   needs_care: { stroke: '#b06000', fill: '#f9ab00' },
   dead: { stroke: '#a50e0e', fill: '#d93025' },
+  overdue: { stroke: '#4b5563', fill: '#6b7280' },
 };
 
 function MapClickHandler({ onPickLocation }) {
@@ -97,7 +98,10 @@ export default function TreeMap({
         )}
 
         {trees.map((tree) => {
-          const colors = STATUS_COLORS[tree.status] || STATUS_COLORS.healthy;
+          // Overdue trees are shown in grey on the map
+          const colors = tree.is_overdue
+            ? STATUS_COLORS.overdue
+            : STATUS_COLORS[tree.status] || STATUS_COLORS.healthy;
           return (
             <CircleMarker
               key={tree.id}
@@ -130,11 +134,11 @@ export default function TreeMap({
                     <span className="mono" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                       {tree.tree_code}
                     </span>
-                    <StatusBadge status={tree.status} />
+                    <StatusBadge status={tree.status} isOverdue={tree.is_overdue} />
                   </div>
                   <div style={{ fontWeight: 600, fontSize: 14, marginTop: 6 }}>{tree.species}</div>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    {tree.site_name}
+                    {tree.zone_name ? `${tree.zone_name} · ` : ''}{tree.site_name}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     {tree.organization_name}

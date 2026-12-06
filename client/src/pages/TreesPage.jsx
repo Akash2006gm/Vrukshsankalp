@@ -63,6 +63,7 @@ export default function TreesPage() {
             { value: 'healthy', label: 'Healthy', dot: 'var(--status-healthy-dot)' },
             { value: 'needs_care', label: 'Needs Care', dot: 'var(--status-care-dot)' },
             { value: 'dead', label: 'Dead', dot: 'var(--status-dead-dot)' },
+            { value: 'overdue', label: 'Overdue', dot: '#6b7280' },
           ].map((opt) => (
             <button
               key={opt.value}
@@ -149,7 +150,7 @@ export default function TreesPage() {
                   </td>
                   <td style={{ fontWeight: 500 }}>{tree.species}</td>
                   <td>
-                    <div>{tree.site_name}</div>
+                    <div>{tree.zone_name ? `${tree.zone_name} · ${tree.site_name}` : tree.site_name}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tree.drive_title}</div>
                   </td>
                   <td className="mono" style={{ color: 'var(--text-secondary)' }}>
@@ -157,7 +158,7 @@ export default function TreesPage() {
                   </td>
                   <td style={{ color: 'var(--text-secondary)' }}>{tree.organization_name}</td>
                   <td>
-                    <StatusBadge status={tree.status} />
+                    <StatusBadge status={tree.status} isOverdue={tree.is_overdue} />
                   </td>
                   <td className="mono" style={{ color: 'var(--text-secondary)' }}>
                     {tree.planted_date}
